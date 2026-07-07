@@ -15,40 +15,65 @@
 
     <script>
         async function convertVideo() {
-            const url = document.getElementById('videoUrl').value;
+            const urlInput = document.getElementById('videoUrl').value;
             const statusText = document.getElementById('status');
             const btn = document.getElementById('convertBtn');
             
-            if (!url) return alert("Please enter a link!");
+            if (!urlInput) return alert("Please enter a link!");
 
-            statusText.innerText = "Converting... this might take a minute depending on video length.";
+            // Extract the video ID from the link
+            let videoId = "";
+            try {
+                const urlObj = new URL(urlInput);
+                videoId = urlObj.searchParams.get("v") || urlObj.pathname.split('/').pop();
+            } catch(e) {
+                return alert("Please enter a valid YouTube URL.");
+            }
+
+            statusText.innerText = "Connecting to the converter... this usually takes 10 to 20 seconds.";
             btn.disabled = true;
 
             try {
-                // REPLACE THE URL BELOW WITH YOUR RENDER URL, KEEPING /convert AT THE END
-                const response = await fetch('https://yt-converter-server-pbx2.onrender.com/convert', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ url })
-                });
+                const options = {
+                    method: 'GET',
+                    headers: {
+                        // REPLACE THIS WITH YOUR ACTUAL API KEY
+                        'x-rapidapi-key': 'PASTE_YOUR_API_KEY_HERE',
+                        'x-rapidapi-host': 'youtube-mp36.p.rapidapi.com'
+                    }
+                };
 
-                if (response.ok) {
-                    const blob = await response.blob();
-                    const downloadUrl = window.URL.createObjectURL(blob);
+                let conversionStatus = "processing";
+                let data;
+
+                // The API sometimes needs time to process, so we check it in a loop
+                while (conversionStatus === "processing") {
+                    const apiUrl = `https://youtube-mp36.p.rapidapi.com/dl?id=${videoId}`;
+                    const response = await fetch(apiUrl, options);
+                    data = await response.json();
                     
+                    conversionStatus = data.status;
+                    
+                    if (conversionStatus === "processing") {
+                        statusText.innerText = "Converting... please wait a few more seconds.";
+                        // Wait 2 seconds before checking again
+                        await new Promise(resolve => setTimeout(resolve, 2000)); 
+                    }
+                }
+                
+                if (conversionStatus === "ok" && data.link) {
+                    // Force the browser to start downloading the provided link
                     const a = document.createElement('a');
-                    a.href = downloadUrl;
-                    a.download = 'ConvertedAudio.mp3';
+                    a.href = data.link;
                     document.body.appendChild(a);
                     a.click();
                     a.remove();
-                    
                     statusText.innerText = "Download complete!";
                 } else {
-                    statusText.innerText = "Error converting video.";
+                    statusText.innerText = data.msg || "Error: Could not retrieve the audio file.";
                 }
             } catch (error) {
-                statusText.innerText = "Could not connect to the server.";
+                statusText.innerText = "Could not connect to the API server.";
             }
             
             btn.disabled = false;
