@@ -21,59 +21,37 @@
             
             if (!urlInput) return alert("Please enter a link!");
 
-            // Extract the video ID from the link
-            let videoId = "";
-            try {
-                const urlObj = new URL(urlInput);
-                videoId = urlObj.searchParams.get("v") || urlObj.pathname.split('/').pop();
-            } catch(e) {
-                return alert("Please enter a valid YouTube URL.");
-            }
-
-            statusText.innerText = "Connecting to the converter... this usually takes 10 to 20 seconds.";
+            statusText.innerText = "Connecting to secure server... this usually takes 10 to 20 seconds.";
             btn.disabled = true;
 
             try {
-                const options = {
-                    method: 'GET',
-                    headers: {
-                        // REPLACE THIS WITH YOUR ACTUAL API KEY
-                        'x-rapidapi-key': 'PASTE_YOUR_API_KEY_HERE',
-                        'x-rapidapi-host': 'youtube-mp36.p.rapidapi.com'
-                    }
-                };
-
-                let conversionStatus = "processing";
-                let data;
-
-                // The API sometimes needs time to process, so we check it in a loop
-                while (conversionStatus === "processing") {
-                    const apiUrl = `https://youtube-mp36.p.rapidapi.com/dl?id=${videoId}`;
-                    const response = await fetch(apiUrl, options);
-                    data = await response.json();
-                    
-                    conversionStatus = data.status;
-                    
-                    if (conversionStatus === "processing") {
-                        statusText.innerText = "Converting... please wait a few more seconds.";
-                        // Wait 2 seconds before checking again
-                        await new Promise(resolve => setTimeout(resolve, 2000)); 
-                    }
-                }
+                // IMPORTANT: Replace this placeholder with your actual Render URL!
+                const renderBackendUrl = 'https://yt-converter-server-pbx2.onrender.com/convert';
                 
-                if (conversionStatus === "ok" && data.link) {
-                    // Force the browser to start downloading the provided link
-                    const a = document.createElement('a');
-                    a.href = data.link;
-                    document.body.appendChild(a);
-                    a.click();
-                    a.remove();
-                    statusText.innerText = "Download complete!";
+                const response = await fetch(renderBackendUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url: urlInput })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    
+                    if (data.success && data.downloadUrl) {
+                        const a = document.createElement('a');
+                        a.href = data.downloadUrl;
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                        statusText.innerText = "Download complete!";
+                    } else {
+                        statusText.innerText = data.message || "Error: Could not retrieve the audio file.";
+                    }
                 } else {
-                    statusText.innerText = data.msg || "Error: Could not retrieve the audio file.";
+                    statusText.innerText = "Error communicating with the secure server.";
                 }
             } catch (error) {
-                statusText.innerText = "Could not connect to the API server.";
+                statusText.innerText = "Could not connect to the server.";
             }
             
             btn.disabled = false;
